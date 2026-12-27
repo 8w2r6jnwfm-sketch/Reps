@@ -53,6 +53,7 @@ button{transition:transform .12s}button:active{transform:scale(.9)}.w:active{tra
 .ib{width:48px;height:44px;padding:0;display:inline-flex;align-items:center;justify-content:center}.ib.arm{background:var(--red);color:#fff}
 .splash{position:fixed;inset:0;z-index:40;pointer-events:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;font-size:32px;animation:fade 1.1s forwards}.splash svg{width:150px;height:150px;fill:none;stroke:#fff;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;overflow:visible}.splash.go{background:var(--blue);color:#fff;animation:rise .25s ease-out,fade 1.1s forwards}.go svg{animation:punch .7s cubic-bezier(.3,1.8,.5,1)}.splash.trash{background:#000e;color:var(--red)}.trash svg{stroke:var(--red)}.lid{transform-origin:20px 7px;animation:lid .9s ease-in-out}.junk{animation:junk .6s .15s ease-in both}@keyframes fade{0%,75%{opacity:1}100%{opacity:0}}@keyframes rise{from{clip-path:circle(0 at 50% 80%)}to{clip-path:circle(150% at 50% 80%)}}@keyframes punch{from{transform:scale(.2) rotate(-40deg)}to{transform:none}}@keyframes lid{25%,65%{transform:rotate(35deg)}}@keyframes junk{0%{transform:translateY(-8px);opacity:1}100%{transform:translateY(14px);opacity:0}}@media(prefers-reduced-motion:reduce){.splash{display:none}}
 [data-sw]{touch-action:pan-y}[hidden]{display:none!important}
+[data-hold]{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none;background-image:linear-gradient(#ffffff4d,#ffffff4d);background-repeat:no-repeat;background-size:0% 100%}[data-hold].holding{background-size:100% 100%;transition:background-size .9s linear,transform .12s}
 </style></head><body>
 <div id="timer"><div id="track"><div id="fill"></div></div><button data-a="adj" data-v="-15">−15s</button><b id="left"></b><button data-a="adj" data-v="15">+15s</button><button data-a="skip">Skip</button></div><main id="app"></main>
 <nav><div id="tabs"></div></nav>
@@ -111,7 +112,7 @@ function logView(){
  const D=S.draft;
  if(!D){const w=S.hist.at(-1);return `<h1>Ready to train?</h1>${body()}<button class="p w" data-a="start">Start empty workout</button>${w?`<button class="w" data-a="repeat" data-v="${w.t}">Repeat last: ${esc(w.ex.map(e=>e.n).join(', '))}</button>`:''}<h1>Routines</h1><p class="dim">Swipe left to delete.</p>${folders()}<button class="w" data-a="rnew">New routine</button>
  <h1>Backup</h1><p class="dim">Data lives only on this phone. To back up, choose Save to Files → iCloud Drive.</p><div class="flex"><button data-a="export">Back up to iCloud</button><label class="dim">Restore<input id="import" type="file" accept=".json"></label></div>`}
- return `<div class="flex"><h1>Workout</h1><button class="p" data-a="finish">Finish</button></div>`+
+ return `<div class="flex"><h1>Workout</h1><button class="p" data-a="finish" data-hold="1">Hold to finish</button></div>`+
  D.ex.map((e,i)=>{const p=last(e.n),type=S.ex[e.n],ss=e.link||D.ex[i-1]?.link;return `<div data-sw="ex:${i}" data-card="${i}" class="card ${ss?'ss':''} ${e.link?'top':''}">
  <div class="flex"><div class="ttl"><span class="grip" data-drag="${i}" aria-label="Drag to reorder">≡</span><h2 data-a="info" data-v="${esc(e.n)}">${esc(e.n)}</h2></div><details ${armed==='rm'+i?'open':''}><summary aria-label="Exercise options">⋯</summary><div class="menu"><select data-swap="${i}" aria-label="Swap exercise"><option value="">Swap exercise…</option>${libOpts()}</select>${i<D.ex.length-1?`<button data-a="link" data-i="${i}">${e.link?'Unlink superset':'Superset with next'}</button>`:''}</div></details></div>
  <div class="chips"><select data-rest="${i}" aria-label="Rest time">${[30,45,60,90,120,150,180,240,300].map(n=>`<option value="${n}" ${n===restFor(e.n)?'selected':''}>⏱ ${Math.floor(n/60)}:${String(n%60).padStart(2,'0')}</option>`).join('')}</select>${e.target?`<span class="${hit(e)?'hit':''}">${hit(e)?'↑ Ready to progress':'Target '+esc(e.target)}</span>`:''}</div>
@@ -121,7 +122,7 @@ function logView(){
  <input type="text" inputmode="decimal" aria-label="Added weight" data-i="${i}" data-j="${j}" data-k="w" value="${esc(s.w)}"><input type="number" inputmode="numeric" aria-label="Reps or seconds" placeholder="${esc(e.target||'')}" data-i="${i}" data-j="${j}" data-k="r" value="${esc(s.r)}"><button data-a="done" data-i="${i}" data-j="${j}" class="${s.d?'p':''}" aria-label="${type==='secs'&&!s.r?'Start hold timer':'Done'}">${type==='secs'&&!s.r?'▶':'✓'}</button></div>`).join('')}
  <button class="w" data-a="set" data-i="${i}">Add set</button></div>`}).join('')+
  `${picker()}
- <button class="w del" data-a="discard">${armed==='discard'?'Tap again to discard':'Discard workout'}</button>`;
+ <button class="w del" data-a="discard" data-hold="1">Hold to discard workout</button>`;
 }
 function fixView(){const W=S.fix;return `<h1>Edit workout</h1>`+W.ex.map((e,i)=>`<div data-sw="fxex:${i}" class="card"><div class="flex"><h2>${esc(e.n)}</h2></div>
  <input class="note" data-h="${i}" placeholder="Notes" value="${esc(e.note||'')}"><div class="fx dim"><span>Type</span><span>lb</span><span>${S.ex[e.n]==='secs'?'Secs':'Reps'}</span></div>
@@ -158,6 +159,12 @@ const ICON={log:'M3 9v6M6 6v12M18 6v12M21 9v6M6 12h12',hist:'M12 7v5l3 2M3.5 12a
 function splash(kind){const d=document.createElement('div');d.className='splash '+kind;d.setAttribute('role','status');
  d.innerHTML=kind==='go'?`<svg viewBox="0 0 24 24"><path d="${ICON.log}"/></svg><b>Let’s go</b>`:'<svg viewBox="0 0 24 24"><g class="lid"><path d="M4 7h16M9 7V4h6v3"/></g><path d="M6 8l1 13h10l1-13M10 11v6M14 11v6"/><rect class="junk" x="9" y="0" width="6" height="5" rx="1"/></svg><b>Deleted</b>';
  document.body.append(d);setTimeout(()=>d.remove(),1100)}
+let press=null;
+const release=()=>{if(press){clearTimeout(press.t);press.b.classList.remove('holding');press=null}};
+document.addEventListener('pointerdown',ev=>{const b=ev.target.closest('[data-hold]');release();if(!b)return;b.classList.add('holding');press={b,t:setTimeout(()=>{release();b.held=true;b.click()},900)}});
+['pointerup','pointercancel'].forEach(n=>document.addEventListener(n,release));
+document.addEventListener('pointermove',ev=>{if(press&&document.elementFromPoint(ev.clientX,ev.clientY)!==press.b)release()});
+document.addEventListener('contextmenu',ev=>{if(ev.target.closest('[data-hold]'))ev.preventDefault()});
 function draw(){
  $('#app').innerHTML={log:logView,hist:histView,prog:progView,lib:libView}[tab]();
  $('#tabs').innerHTML=[['log','Workout'],['hist','History'],['prog','Progress'],['lib','Library']].map(([k,l])=>`<button data-a="tab" data-v="${k}" class="${tab===k?'p':''}" aria-label="${l}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[k]}"/></svg></button>`).join('');
@@ -179,9 +186,10 @@ setInterval(tick,250);
 
 document.addEventListener('click',ev=>{
  const b=ev.target.closest('[data-a]');if(!b)return;
+ if(b.dataset.hold){if(!b.held&&ev.detail!==0)return;b.held=false}
  const {a,v,i,j}=b.dataset,D=S.draft,e=D?.ex[i];
  const key=a+(v||i||'');
- if(['rm','del','discard','rdel'].includes(a)&&armed!==key){armed=key;draw();return}
+ if(['rm','del','rdel'].includes(a)&&armed!==key){armed=key;draw();return}
  armed='';
  if(['start','repeat','rstart'].includes(a)&&!D)splash('go');
  if(['del','rdel','discard'].includes(a))splash('trash');
