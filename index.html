@@ -40,6 +40,7 @@ details{position:relative}.menu{position:absolute;right:0;top:42px;z-index:6;dis
 nav{background:none;border:0;padding:0 14px calc(10px + env(safe-area-inset-bottom,0px))}
 #tabs{background:var(--glass);border:1px solid #ffffff1f;border-radius:999px;padding:5px;-webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%)}#tabs button{background:none;color:var(--dim)}#tabs .p{background:#ffffff1f;color:var(--blue)}
 #timer{background:var(--glass);border:0;-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px)}
+.row .last{font-size:13px;color:var(--blue);min-height:36px}
 </style></head><body>
 <div id="timer"><div id="track"><div id="fill"></div></div><button data-a="adj" data-v="-15">−15s</button><b id="left"></b><button data-a="adj" data-v="15">+15s</button><button data-a="skip">Skip</button></div><main id="app"></main>
 <nav><div id="tabs"></div></nav>
@@ -56,10 +57,12 @@ let tab='log',pick='',metric='best',total=0,lock,end=0,audio,armed='';
 function local(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){alert('Could not save. Export a backup now.')}}
 const save=local;
 const last=n=>{for(let i=S.hist.length-1;i>=0;i--){const e=S.hist[i].ex.find(x=>x.n===n);if(e)return e}};
+const prev=(p,j)=>p?.sets.find((s,n)=>(s.p??n)===j);
 const fmt=(s,type)=>(s.w?(s.w>0?'+':'')+s.w+' lb × ':'')+s.r+(type==='secs'?'s':'')+(s.k?' ('+s.k+')':'');
 function add(n,count){
  const p=last(n);
- const sets=p?p.sets.map(s=>({w:s.w,r:s.r,k:s.k,d:false})):Array.from({length:count||3},()=>({w:'',r:'',d:false}));
+ const blank=()=>({w:'',r:'',k:'',d:false});
+ const sets=Array.from({length:count||Math.max(3,...(p?p.sets.map((s,j)=>(s.p??j)+1):[]))},blank);
  S.draft.ex.push({n,note:p?.note||'',sets,link:p?p.link:false});
 }
 function start(w){S.draft={t:Date.now(),ex:[]};(w?w.ex:[]).forEach(e=>{add(e.n);S.draft.ex.at(-1).link=e.link});tab='log';local();draw()}
@@ -84,7 +87,7 @@ function logView(){
  <div class="flex"><h2>${esc(e.n)}</h2><details ${armed==='rm'+i?'open':''}><summary aria-label="Exercise options">⋯</summary><div class="menu">${i<D.ex.length-1?`<button data-a="link" data-i="${i}">${e.link?'Unlink superset':'Superset with next'}</button>`:''}<button class="del" data-a="rm" data-i="${i}">${armed==='rm'+i?'Tap again to remove':'Remove exercise'}</button></div></details></div>
  <input class="note" data-note="${i}" aria-label="Notes" placeholder="Notes" value="${esc(e.note||'')}">
  <div class="row dim"><span>Set</span><span>Type</span><span>Last time</span><span>lb</span><span>${type==='secs'?'Secs':'Reps'}</span><span>Done</span></div>
- ${e.sets.map((s,j)=>`<div class="row ${s.d?'on':''}"><span>${j+1}</span><button class="k" data-a="kind" data-i="${i}" data-j="${j}" aria-label="Set type">${esc(s.k||'–')}</button><span class="dim">${p?.sets[j]?fmt(p.sets[j],type):'–'}</span>
+ ${e.sets.map((s,j)=>`<div class="row ${s.d?'on':''}"><span>${j+1}</span><button class="k" data-a="kind" data-i="${i}" data-j="${j}" aria-label="Set type">${esc(s.k||'–')}</button>${prev(p,j)?`<button class="last" data-a="fill" data-i="${i}" data-j="${j}">${esc(fmt(prev(p,j),type))}</button>`:'<span class="dim">–</span>'}
  <input type="text" inputmode="decimal" aria-label="Added weight" data-i="${i}" data-j="${j}" data-k="w" value="${esc(s.w)}"><input type="number" inputmode="numeric" aria-label="Reps or seconds" data-i="${i}" data-j="${j}" data-k="r" value="${esc(s.r)}"><button data-a="done" data-i="${i}" data-j="${j}" class="${s.d?'p':''}">✓</button></div>`).join('')}
  <button class="w" data-a="set" data-i="${i}">Add set</button></div>`}).join('')+
  `${picker()}
@@ -160,7 +163,8 @@ document.addEventListener('click',ev=>{
   if(S.edit)S.edit.ex.push({n,sets:3,link:false});else add(n);
  }
  if(a==='kind'){const s=e.sets[j],K=['','W','D','F'];s.k=K[(K.indexOf(s.k||'')+1)%4]}
- if(a==='set'){const s=e.sets.at(-1)||{w:'',r:''};e.sets.push({w:s.w,r:s.r,d:false})}
+ if(a==='set')e.sets.push({w:'',r:'',k:'',d:false});
+ if(a==='fill'){const s=prev(last(e.n),+j);if(s)Object.assign(e.sets[j],{w:s.w||'',r:s.r,k:s.k||''})}
  if(a==='less')e.sets.pop();
  if(a==='rm'){D.ex.splice(i,1);if(D.ex[i-1]&&i>=D.ex.length)D.ex[i-1].link=false}
  if(a==='link')e.link=!e.link;
@@ -173,7 +177,7 @@ document.addEventListener('click',ev=>{
   if(s.d&&!e.link)rest();
  }
  if(a==='finish'){
-  const ex=D.ex.map(x=>({n:x.n,note:x.note,link:x.link,sets:x.sets.filter(s=>s.d).map(s=>({w:+s.w||0,r:+s.r,k:s.k}))})).filter(x=>x.sets.length);
+  const ex=D.ex.map(x=>({n:x.n,note:x.note,link:x.link,sets:x.sets.map((s,p)=>s.d&&{w:+s.w||0,r:+s.r,k:s.k,p}).filter(Boolean)})).filter(x=>x.sets.length);
   if(!ex.length){alertLine('Check off at least one set first.');return}
   const w={t:D.t,ex};S.hist.push(w);S.draft=null;stop();tab='hist';save();flex();
  }
