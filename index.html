@@ -121,9 +121,13 @@ function draw(){
  $('#app').innerHTML={log:logView,hist:histView,prog:progView}[tab]();
  $('#tabs').innerHTML=[['log','Workout'],['hist','History'],['prog','Progress']].map(([k,l])=>`<button data-a="tab" data-v="${k}" class="${tab===k?'p':''}">${l}</button>`).join('');
 }
-function beep(){try{[0,.25,.5].forEach(d=>{const o=audio.createOscillator();o.connect(audio.destination);o.frequency.value=880;o.start(audio.currentTime+d);o.stop(audio.currentTime+d+.15)})}catch(e){}}
-function rest(n){total=restFor(n);end=Date.now()+total*1000;navigator.wakeLock?.request('screen').then(l=>{lock?.release();lock=l}).catch(()=>{});tick()}
-function stop(){end=0;$('#timer').style.display='none';document.body.classList.remove('resting');lock?.release();lock=null}
+function play(notes,type){try{notes.forEach(([f,d,len])=>{const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime+d;o.type=type;o.frequency.value=f;g.gain.setValueAtTime(.4,t);g.gain.exponentialRampToValueAtTime(.001,t+len);o.connect(g);g.connect(audio.destination);o.start(t);o.stop(t+len)})}catch(e){}}
+const beep=()=>play([[660,0,1.2],[1320,0,.8],[660,.35,1.2],[1320,.35,.8]],'triangle');
+const pop=()=>play([[600,0,.07],[900,.06,.12]],'sine');
+function unlock(){try{audio=audio||new (window.AudioContext||window.webkitAudioContext)();if(audio.state!=='running')audio.resume()}catch(e){}}
+['pointerdown','pointerup','keydown'].forEach(n=>document.addEventListener(n,unlock));
+function rest(n){total=restFor(n);end=Date.now()+total*1000;S.timer={end,total};local();tick()}
+function stop(){end=0;delete S.timer;local();$('#timer').style.display='none';document.body.classList.remove('resting');}
 function tick(){
  if(!end)return;const s=Math.ceil((end-Date.now())/1000);
  if(s<=0){stop();beep();navigator.vibrate?.(300);return}
@@ -138,7 +142,7 @@ document.addEventListener('click',ev=>{
  const key=a+(v||i||'');
  if(['rm','del','discard','rdel'].includes(a)&&armed!==key){armed=key;draw();return}
  armed='';
- if(a==='adj'){end+=v*1000;tick();return}
+ if(a==='adj'){end+=v*1000;if(S.timer){S.timer.end=end;local()}tick();return}
  if(a==='skip')return stop();
  const R=S.edit;
  if(a==='fold'){S.closed=S.closed||{};S.closed[v]=!S.closed[v]}
@@ -179,6 +183,7 @@ document.addEventListener('click',ev=>{
   if(Date.now()-(s.at||0)<600)return;
   if(!s.d&&!(+s.r>0))return;
   s.d=!s.d;
+  unlock();if(s.d)pop();
   try{audio=audio||new AudioContext();audio.resume()}catch(x){}
   if(s.d&&!e.link)rest(e.n);
  }
@@ -222,6 +227,12 @@ document.addEventListener('pointerdown',ev=>{
 document.addEventListener('pointermove',ev=>{if(drag){drag.y=ev.clientY;dragMove()}});
 document.addEventListener('pointerup',ev=>{if(drag){drag.y=ev.clientY;dragEnd(true)}});
 document.addEventListener('pointercancel',()=>dragEnd(false));
+let asking=false;
+async function wake(){
+ if(!S.draft){lock?.release().catch(()=>{});lock=null;return}
+ if(asking||(lock&&!lock.released)||document.visibilityState!=='visible')return;
+ asking=true;try{lock=await navigator.wakeLock.request('screen')}catch(e){}asking=false}
+['click','visibilitychange','pageshow'].forEach(n=>addEventListener(n,()=>setTimeout(wake,0)));
 function alertLine(t){const h=$('#app h1');h.insertAdjacentHTML('afterend',`<p class="del" role="alert">${t}</p>`)}
 document.addEventListener('input',ev=>{
  const t=ev.target,{i,j,k}=t.dataset;
@@ -233,7 +244,7 @@ document.addEventListener('input',ev=>{
 });
 document.addEventListener('change',ev=>{
  const t=ev.target,{i,j,k}=t.dataset;
- if(k==='r'&&+t.value>0&&!S.draft.ex[i].sets[j].d){const s=S.draft.ex[i].sets[j],row=t.closest('.row');s.d=true;s.at=Date.now();row.classList.add('on');row.querySelector('button').classList.add('p');local();if(!S.draft.ex[i].link)rest(S.draft.ex[i].n)}
+ if(k==='r'&&+t.value>0&&!S.draft.ex[i].sets[j].d){const s=S.draft.ex[i].sets[j],row=t.closest('.row');s.d=true;s.at=Date.now();unlock();pop();row.classList.add('on');row.querySelector('button').classList.add('p');local();if(!S.draft.ex[i].link)rest(S.draft.ex[i].n)}
  if(t.id==='import'&&t.files[0])t.files[0].text().then(x=>{const d=JSON.parse(x);if(!Array.isArray(d.hist))throw 0;if(confirm('Replace all data with this backup?')){Object.assign(S,d);local();draw()}}).catch(()=>alert('Not a Reps backup file.'));
  if(t.id==='lib'&&t.value){$('#name').value=t.value;$('[data-a=add]').click()}
  if(t.dataset.rest){S.rests={...S.rests,[S.draft.ex[t.dataset.rest].n]:+t.value};local();draw()}
@@ -242,5 +253,6 @@ document.addEventListener('change',ev=>{
  if(t.id==='pick'){pick=t.value;draw()}
  if(t.id==='metric'){metric=t.value;draw()}
 });
+if(S.timer?.end>Date.now()){({end,total}=S.timer);tick()}else delete S.timer;
 draw();navigator.serviceWorker?.register('sw.js');navigator.storage?.persist?.();
 </script></body></html>
