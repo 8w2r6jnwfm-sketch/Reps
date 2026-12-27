@@ -47,6 +47,7 @@ nav{background:none;border:0;padding:0 14px calc(10px + env(safe-area-inset-bott
 h2[data-a=info]{color:var(--blue);cursor:pointer;-webkit-tap-highlight-color:transparent}h2[data-a=info]:active{opacity:.5}
 #flex small{font-size:17px;font-weight:500;margin-top:6px;text-align:center;padding:0 20px}.boom{position:absolute;pointer-events:none}.boom b{position:absolute;width:8px;height:8px;border-radius:50%;opacity:0;animation:boom 1.3s ease-out 3}@keyframes boom{0%{opacity:1;transform:rotate(var(--a)) translateX(0)}100%{opacity:0;transform:rotate(var(--a)) translateX(90px)}}@media(prefers-reduced-motion:reduce){.boom{display:none}}
 button{transition:transform .12s}button:active{transform:scale(.9)}.w:active{transform:scale(.98)}.row.just{animation:sweep .6s ease-out}.row.just [data-a=done]{animation:pop .45s cubic-bezier(.3,2.2,.5,1)}@keyframes pop{0%{transform:scale(.5)}60%{transform:scale(1.35)}100%{transform:scale(1)}}@keyframes sweep{0%{box-shadow:inset 0 0 0 40px #30d15899;transform:scale(1.03)}100%{box-shadow:inset 0 0 0 40px #30d15800;transform:none}}@media(prefers-reduced-motion:reduce){.row.just,.row.just [data-a=done]{animation:none}button:active{transform:none}}
+.fx{display:grid;grid-template-columns:70px 1fr 1fr 40px;gap:6px;margin-top:6px;text-align:center}.fx button{padding:0}#hold{position:fixed;inset:0;z-index:25;background:#000;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:10px;padding:30px}#hold b{font-size:96px;font-variant-numeric:tabular-nums}#hold .w{max-width:420px}
 </style></head><body>
 <div id="timer"><div id="track"><div id="fill"></div></div><button data-a="adj" data-v="-15">−15s</button><b id="left"></b><button data-a="adj" data-v="15">+15s</button><button data-a="skip">Skip</button></div><main id="app"></main>
 <nav><div id="tabs"></div></nav>
@@ -112,14 +113,27 @@ function logView(){
  <input class="note" data-note="${i}" aria-label="Notes" placeholder="Notes" value="${esc(e.note||'')}">
  <div class="row dim"><span>Set</span><span>Type</span><span>Last time</span><span>lb</span><span>${type==='secs'?'Secs':'Reps'}</span><span>Done</span></div>
  ${e.sets.map((s,j)=>`<div class="row ${s.d?'on':''}"><span>${j+1}</span><button class="k" data-a="kind" data-i="${i}" data-j="${j}" aria-label="Set type">${esc(s.k||'–')}</button>${prev(p,j)?`<button class="last" data-a="fill" data-i="${i}" data-j="${j}">${esc(fmt(prev(p,j),type))}</button>`:'<span class="dim">–</span>'}
- <input type="text" inputmode="decimal" aria-label="Added weight" data-i="${i}" data-j="${j}" data-k="w" value="${esc(s.w)}"><input type="number" inputmode="numeric" aria-label="Reps or seconds" placeholder="${esc(e.target||'')}" data-i="${i}" data-j="${j}" data-k="r" value="${esc(s.r)}"><button data-a="done" data-i="${i}" data-j="${j}" class="${s.d?'p':''}">✓</button></div>`).join('')}
+ <input type="text" inputmode="decimal" aria-label="Added weight" data-i="${i}" data-j="${j}" data-k="w" value="${esc(s.w)}"><input type="number" inputmode="numeric" aria-label="Reps or seconds" placeholder="${esc(e.target||'')}" data-i="${i}" data-j="${j}" data-k="r" value="${esc(s.r)}"><button data-a="done" data-i="${i}" data-j="${j}" class="${s.d?'p':''}" aria-label="${type==='secs'&&!s.r?'Start hold timer':'Done'}">${type==='secs'&&!s.r?'▶':'✓'}</button></div>`).join('')}
  <button class="w" data-a="set" data-i="${i}">Add set</button></div>`}).join('')+
  `${picker()}
  <button class="w del" data-a="discard">${armed==='discard'?'Tap again to discard':'Discard workout'}</button>`;
 }
-function histView(){return '<h1>History</h1>'+(S.hist.length?S.hist.slice().reverse().map(w=>`<div class="card"><b>${new Date(w.t).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric',year:'numeric'})}</b>
+function fixView(){const W=S.fix;return `<h1>Edit workout</h1>`+W.ex.map((e,i)=>`<div class="card"><div class="flex"><h2>${esc(e.n)}</h2><button class="del" data-a="fxrm" data-i="${i}">Remove</button></div>
+ <input class="note" data-h="${i}" placeholder="Notes" value="${esc(e.note||'')}"><div class="fx dim"><span>Type</span><span>lb</span><span>${S.ex[e.n]==='secs'?'Secs':'Reps'}</span><span></span></div>
+ ${e.sets.map((s,j)=>`<div class="fx"><select data-h="${i},${j},k" aria-label="Set type">${['','W','D','F'].map(k=>`<option value="${k}" ${k===(s.k||'')?'selected':''}>${k||'–'}</option>`).join('')}</select><input data-h="${i},${j},w" inputmode="decimal" aria-label="Weight" value="${esc(s.w)}"><input data-h="${i},${j},r" type="number" inputmode="numeric" aria-label="Reps or seconds" value="${esc(s.r)}"><button class="del" data-a="fxdel" data-i="${i}" data-j="${j}" aria-label="Delete set">✕</button></div>`).join('')}
+ <button class="w" data-a="fxadd" data-i="${i}">Add set</button></div>`).join('')+'<button class="p w" data-a="fxsave">Save changes</button><button class="w" data-a="fxcancel">Cancel</button>'}
+function hold(i,j){
+ const D=S.draft,e=D.ex[i],s=e.sets[j],go=Date.now()+3000;stop();unlock();
+ const o=document.createElement('div');o.id='hold';o.innerHTML=`<h2>${esc(e.n)}</h2><b>3</b><button class="p w">Stop and log</button><button class="w">Cancel</button>`;document.body.append(o);
+ let last=4;const t=setInterval(()=>{const ms=Date.now()-go,n=Math.ceil(-ms/1000);
+  if(ms<0){if(n<last){last=n;play([[600,0,.1]],'sine')}o.querySelector('b').textContent=n}
+  else{if(last){last=0;play([[1000,0,.4]],'sine')}o.querySelector('b').textContent=Math.floor(ms/1000)+'s'}},100);
+ const [ok,no]=o.querySelectorAll('button'),close=()=>{clearInterval(t);o.remove()};
+ no.onclick=close;
+ ok.onclick=()=>{const secs=Math.floor((Date.now()-go)/1000);close();if(secs<1||S.draft!==D||!e.sets.includes(s))return;s.r=secs;s.d=true;pop();if(!e.link)rest(e.n);local();draw()}}
+function histView(){if(S.fix)return fixView();return '<h1>History</h1>'+(S.hist.length?S.hist.slice().reverse().map(w=>`<div class="card"><b>${new Date(w.t).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric',year:'numeric'})}</b>
  ${w.ex.map(e=>`<div>${esc(e.n)} <span class="dim">${e.sets.map(s=>esc(fmt(s,S.ex[e.n]))).join(', ')}</span>${e.note?`<div class="dim">${esc(e.note)}</div>`:''}</div>`).join('')}
- <div class="flex" style="margin-top:8px"><button data-a="repeat" data-v="${w.t}">Repeat</button><button class="del" data-a="del" data-v="${w.t}">${armed==='del'+w.t?'Tap again to delete':'Delete'}</button></div></div>`).join(''):'<p>Finish a workout and it shows up here.</p>')}
+ <div class="flex" style="margin-top:8px"><button data-a="repeat" data-v="${w.t}">Repeat</button><button data-a="fix" data-v="${w.t}">Edit</button><button class="del" data-a="del" data-v="${w.t}">${armed==='del'+w.t?'Tap again to delete':'Delete'}</button></div></div>`).join(''):'<p>Finish a workout and it shows up here.</p>')}
 function progView(){
  const names=[...new Set(S.hist.flatMap(w=>w.ex.map(e=>e.n)))].sort();
  if(!names.length)return '<h1>Progress</h1><p>Finish a workout to see your first graph.</p>';
@@ -191,6 +205,14 @@ document.addEventListener('click',ev=>{
   if(!Object.hasOwn(S.ex,n)){S.ex[n]=$('#type').value;save('meta')}
   if(S.edit)S.edit.ex.push({n,sets:3,link:false});else add(n);
  }
+ if(a==='fix')S.fix=JSON.parse(JSON.stringify(S.hist.find(w=>w.t==v)));
+ if(a==='fxrm')S.fix.ex.splice(i,1);
+ if(a==='fxdel')S.fix.ex[i].sets.splice(j,1);
+ if(a==='fxadd')S.fix.ex[i].sets.push({w:0,r:'',k:''});
+ if(a==='fxcancel')delete S.fix;
+ if(a==='fxsave'){const W=S.fix,ex=W.ex.map(x=>({...x,sets:x.sets.filter(s=>+s.r>0).map(s=>({...s,w:+s.w||0,r:+s.r}))})).filter(x=>x.sets.length);
+  if(!ex.length)return alertLine('Nothing left to save. Use Delete instead.');
+  S.hist=S.hist.map(x=>x.t===W.t?{...W,ex}:x);delete S.fix}
  if(a==='kind'){const s=e.sets[j],K=['','W','D','F'];s.k=K[(K.indexOf(s.k||'')+1)%4]}
  if(a==='set')e.sets.push({w:'',r:'',k:'',d:false});
  if(a==='fill'){const s=prev(last(e.n),+j);if(s)Object.assign(e.sets[j],{w:s.w||'',r:s.r,k:s.k||''})}
@@ -200,7 +222,7 @@ document.addEventListener('click',ev=>{
  if(a==='done'){
   const s=e.sets[j];
   if(Date.now()-(s.at||0)<600)return;
-  if(!s.d&&!(+s.r>0))return;
+  if(!s.d&&!(+s.r>0)){if(S.ex[e.n]==='secs')hold(+i,+j);return}
   s.d=!s.d;
   unlock();if(s.d){pop();setTimeout(()=>$(`[data-a=done][data-i="${i}"][data-j="${j}"]`)?.closest('.row').classList.add('just'),0)}
   try{audio=audio||new AudioContext();audio.resume()}catch(x){}
@@ -267,12 +289,13 @@ document.addEventListener('input',ev=>{
  if(t.dataset.note){S.draft.ex[t.dataset.note].note=t.value;local()}
  if(k){S.draft.ex[i].sets[j][k]=t.value;local()}
  if(t.dataset.target){S.edit.ex[t.dataset.target].target=t.value.trim();local()}
+ if(t.dataset.h){const [x,y,f]=t.dataset.h.split(',');if(f)S.fix.ex[x].sets[y][f]=t.value;else S.fix.ex[x].note=t.value;local()}
  if(t.id==='rname'){S.edit.name=t.value;local()}
  if(t.id==='rfolder'){S.edit.folder=t.value.trim();local()}
 });
 document.addEventListener('change',ev=>{
  const t=ev.target,{i,j,k}=t.dataset;
- if(k==='r'&&+t.value>0&&!S.draft.ex[i].sets[j].d){const s=S.draft.ex[i].sets[j],row=t.closest('.row');s.d=true;s.at=Date.now();unlock();pop();row.classList.add('on','just');row.querySelector('button').classList.add('p');local();if(!S.draft.ex[i].link)rest(S.draft.ex[i].n)}
+ if(k==='r'&&+t.value>0&&!S.draft.ex[i].sets[j].d){const s=S.draft.ex[i].sets[j],row=t.closest('.row');s.d=true;s.at=Date.now();unlock();pop();row.classList.add('on','just');const ok=row.querySelector('[data-a=done]');ok.classList.add('p');ok.textContent='✓';local();if(!S.draft.ex[i].link)rest(S.draft.ex[i].n)}
  if(t.id==='import'&&t.files[0])t.files[0].text().then(x=>{const d=JSON.parse(x);if(!Array.isArray(d.hist))throw 0;if(confirm('Replace all data with this backup?')){Object.assign(S,d);local();draw()}}).catch(()=>alert('Not a Reps backup file.'));
  if(t.id==='lib'&&t.value){$('#name').value=t.value;$('[data-a=add]').click()}
  if(t.dataset.rest){S.rests={...S.rests,[S.draft.ex[t.dataset.rest].n]:+t.value};local();draw()}
