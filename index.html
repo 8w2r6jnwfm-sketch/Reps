@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8">
-<title>Reps</title><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon.png"><meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#000000"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><title>Reps</title><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon.png"><meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="claude:search" content="A phone workout log for calisthenics and strength training. Log sets, supersets and holds, run a rest timer, see last session's numbers filled in, and chart personal records. Similar to the Strong app.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>
@@ -26,6 +26,20 @@ nav div{display:flex;gap:6px;max-width:520px;margin:auto}nav button{flex:1;borde
 svg{width:100%;height:auto}
 #flex{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--bg);font-size:24px;font-weight:700}#flex span{font-size:120px;animation:flex .6s ease-in-out 3}@keyframes flex{50%{transform:scale(1.35) rotate(-15deg)}}@media(prefers-reduced-motion:reduce){#flex span{animation:none}}
 .row{touch-action:pan-y}#undo{position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 70px);z-index:10;max-width:496px;margin:auto}
+
+:root:root{color-scheme:dark;--bg:#000;--card:#1c1c1e;--ink:#fff;--dim:#98989f;--line:#38383a;--blue:#0a84ff;--on:#fff;--done:#12351f;--red:#ff453a;--fill2:#2c2c2e;--glass:rgba(40,40,44,.72)}
+body{font:17px/1.4 -apple-system,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+h1{font-size:34px;letter-spacing:-.02em;margin:16px 4px 10px}h2{font-size:17px;color:var(--ink)}
+button,input,select{border:0;background:var(--fill2);border-radius:14px}button{border-radius:999px;padding:6px 16px;-webkit-tap-highlight-color:transparent}button:active{opacity:.6}
+.p{background:var(--blue);color:#fff}.w{min-height:50px}.del{color:var(--red)}
+.card{border-radius:24px;padding:16px}.ss{border-left:4px solid #ff9f0a}.ss.top{border-radius:24px 24px 6px 6px}.ss+.ss{margin-top:3px;border-top-left-radius:6px;border-top-right-radius:6px}
+.row input{border-radius:10px}.row button{padding:0}
+.note{margin:8px 0 4px;min-height:36px}
+summary{list-style:none;cursor:pointer;width:36px;height:36px;border-radius:50%;background:var(--fill2);display:grid;place-items:center;font-weight:700}summary::-webkit-details-marker{display:none}
+details{position:relative}.menu{position:absolute;right:0;top:42px;z-index:6;display:flex;flex-direction:column;gap:6px;padding:8px;min-width:210px;border-radius:20px;background:var(--glass);-webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%);box-shadow:0 10px 30px #000a}
+nav{background:none;border:0;padding:0 14px calc(10px + env(safe-area-inset-bottom,0px))}
+#tabs{background:var(--glass);border:1px solid #ffffff1f;border-radius:999px;padding:5px;-webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%)}#tabs button{background:none;color:var(--dim)}#tabs .p{background:#ffffff1f;color:var(--blue)}
+#timer{background:var(--glass);border:0;-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px)}
 </style></head><body>
 <div id="timer"><div id="track"><div id="fill"></div></div><button data-a="adj" data-v="-15">−15s</button><b id="left"></b><button data-a="adj" data-v="15">+15s</button><button data-a="skip">Skip</button></div><main id="app"></main>
 <nav><div id="tabs"></div></nav>
@@ -46,13 +60,13 @@ const fmt=(s,type)=>(s.w?(s.w>0?'+':'')+s.w+' lb × ':'')+s.r+(type==='secs'?'s'
 function add(n,count){
  const p=last(n);
  const sets=p?p.sets.map(s=>({w:s.w,r:s.r,k:s.k,d:false})):Array.from({length:count||3},()=>({w:'',r:'',d:false}));
- S.draft.ex.push({n,sets,link:p?p.link:false});
+ S.draft.ex.push({n,note:p?.note||'',sets,link:p?p.link:false});
 }
 function start(w){S.draft={t:Date.now(),ex:[]};(w?w.ex:[]).forEach(e=>{add(e.n);S.draft.ex.at(-1).link=e.link});tab='log';local();draw()}
 
 function editView(){const R=S.edit;return `<h1>Routine</h1><input id="rname" placeholder="Routine name" value="${esc(R.name)}"><input id="rfolder" list="flist" placeholder="Folder (new or existing)" style="margin-top:6px" value="${esc(R.folder??(R.k<0?'':folder(R)))}"><datalist id="flist">${[...new Set(S.routines.map(folder))].map(f=>`<option value="${esc(f)}">`).join('')}</datalist>`+
- R.ex.map((e,i)=>`<div class="card ${e.link||R.ex[i-1]?.link?'ss':''} ${e.link?'top':''}"><div class="flex"><h2>${esc(e.n)}</h2><div><button data-a="edsel" data-i="${i}" class="${e.sel?'p':''}">${e.sel?'Selected':'Select'}</button> <button class="del" data-a="edrm" data-i="${i}">Remove</button></div></div>
- <div class="flex"><button data-a="edsets" data-i="${i}" data-v="-1">−</button><span>${e.sets} sets</span><button data-a="edsets" data-i="${i}" data-v="1">+</button>${i<R.ex.length-1?`<button data-a="edlink" data-i="${i}" class="${e.link?'p':''}">${e.link?'Unlink superset':'Superset with next'}</button>`:''}</div></div>`).join('')+
+ R.ex.map((e,i)=>`<div class="card ${e.link||R.ex[i-1]?.link?'ss':''} ${e.link?'top':''}"><div class="flex"><h2>${esc(e.n)}</h2><div><button data-a="edsel" data-i="${i}" class="${e.sel?'p':''}">${e.sel?'Selected':'Select'}</button> <details style="display:inline-block;vertical-align:middle"><summary aria-label="Exercise options">⋯</summary><div class="menu">${i<R.ex.length-1?`<button data-a="edlink" data-i="${i}">${e.link?'Unlink superset':'Superset with next'}</button>`:''}<button class="del" data-a="edrm" data-i="${i}">Remove exercise</button></div></details></div></div>
+ <div class="flex"><button data-a="edsets" data-i="${i}" data-v="-1">−</button><span>${e.sets} sets</span><button data-a="edsets" data-i="${i}" data-v="1">+</button></div></div>`).join('')+
  (R.ex.length>1?`<button class="w" data-a="combine">Combine selected into superset</button>`:'')+
  picker()+`<button class="p w" data-a="rsave">Save routine</button><button class="w" data-a="rcancel">Cancel</button>`}
 const picker=()=>`<div class="card"><select id="lib" aria-label="Exercise library" style="margin-bottom:8px"><option value="">Pick from library</option>${Object.entries({...G,Yours:Object.keys(S.ex).filter(n=>!Object.hasOwn(LIB,n))}).filter(([g,l])=>l.length).map(([g,l])=>`<optgroup label="${g}">${l.map(n=>`<option>${esc(n)}</option>`).join('')}</optgroup>`).join('')}</select><input id="name" list="names" placeholder="Exercise name, new or existing" autocomplete="off"><datalist id="names">${Object.keys(S.ex).sort().map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
@@ -67,16 +81,17 @@ function logView(){
  return `<div class="flex"><h1>Workout</h1><button class="p" data-a="finish">Finish</button></div>
  <label class="flex dim">Default rest (seconds)<input id="rest" type="number" inputmode="numeric" value="${S.rest}" style="width:90px"></label>`+
  D.ex.map((e,i)=>{const p=last(e.n),type=S.ex[e.n],ss=e.link||D.ex[i-1]?.link;return `<div class="card ${ss?'ss':''} ${e.link?'top':''}">
- <div class="flex"><h2>${esc(e.n)}</h2><button class="del" data-a="rm" data-i="${i}">${armed==='rm'+i?'Tap again':'Remove'}</button></div>
+ <div class="flex"><h2>${esc(e.n)}</h2><details ${armed==='rm'+i?'open':''}><summary aria-label="Exercise options">⋯</summary><div class="menu">${i<D.ex.length-1?`<button data-a="link" data-i="${i}">${e.link?'Unlink superset':'Superset with next'}</button>`:''}<button class="del" data-a="rm" data-i="${i}">${armed==='rm'+i?'Tap again to remove':'Remove exercise'}</button></div></details></div>
+ <input class="note" data-note="${i}" aria-label="Notes" placeholder="Notes" value="${esc(e.note||'')}">
  <div class="row dim"><span>Set</span><span>Type</span><span>Last time</span><span>lb</span><span>${type==='secs'?'Secs':'Reps'}</span><span>Done</span></div>
  ${e.sets.map((s,j)=>`<div class="row ${s.d?'on':''}"><span>${j+1}</span><button class="k" data-a="kind" data-i="${i}" data-j="${j}" aria-label="Set type">${esc(s.k||'–')}</button><span class="dim">${p?.sets[j]?fmt(p.sets[j],type):'–'}</span>
  <input type="text" inputmode="decimal" aria-label="Added weight" data-i="${i}" data-j="${j}" data-k="w" value="${esc(s.w)}"><input type="number" inputmode="numeric" aria-label="Reps or seconds" data-i="${i}" data-j="${j}" data-k="r" value="${esc(s.r)}"><button data-a="done" data-i="${i}" data-j="${j}" class="${s.d?'p':''}">✓</button></div>`).join('')}
- <div class="flex" style="margin-top:8px"><button data-a="set" data-i="${i}">Add set</button><button data-a="less" data-i="${i}">Remove set</button>${i<D.ex.length-1?`<button data-a="link" data-i="${i}" class="${e.link?'p':''}">${e.link?'Unlink superset':'Superset with next'}</button>`:''}</div></div>`}).join('')+
+ <button class="w" data-a="set" data-i="${i}">Add set</button></div>`}).join('')+
  `${picker()}
  <button class="w del" data-a="discard">${armed==='discard'?'Tap again to discard':'Discard workout'}</button>`;
 }
 function histView(){return '<h1>History</h1>'+(S.hist.length?S.hist.slice().reverse().map(w=>`<div class="card"><b>${new Date(w.t).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric',year:'numeric'})}</b>
- ${w.ex.map(e=>`<div>${esc(e.n)} <span class="dim">${e.sets.map(s=>esc(fmt(s,S.ex[e.n]))).join(', ')}</span></div>`).join('')}
+ ${w.ex.map(e=>`<div>${esc(e.n)} <span class="dim">${e.sets.map(s=>esc(fmt(s,S.ex[e.n]))).join(', ')}</span>${e.note?`<div class="dim">${esc(e.note)}</div>`:''}</div>`).join('')}
  <div class="flex" style="margin-top:8px"><button data-a="repeat" data-v="${w.t}">Repeat</button><button class="del" data-a="del" data-v="${w.t}">${armed==='del'+w.t?'Tap again to delete':'Delete'}</button></div></div>`).join(''):'<p>Finish a workout and it shows up here.</p>')}
 function progView(){
  const names=[...new Set(S.hist.flatMap(w=>w.ex.map(e=>e.n)))].sort();
@@ -158,7 +173,7 @@ document.addEventListener('click',ev=>{
   if(s.d&&!e.link)rest();
  }
  if(a==='finish'){
-  const ex=D.ex.map(x=>({n:x.n,link:x.link,sets:x.sets.filter(s=>s.d).map(s=>({w:+s.w||0,r:+s.r,k:s.k}))})).filter(x=>x.sets.length);
+  const ex=D.ex.map(x=>({n:x.n,note:x.note,link:x.link,sets:x.sets.filter(s=>s.d).map(s=>({w:+s.w||0,r:+s.r,k:s.k}))})).filter(x=>x.sets.length);
   if(!ex.length){alertLine('Check off at least one set first.');return}
   const w={t:D.t,ex};S.hist.push(w);S.draft=null;stop();tab='hist';save();flex();
  }
@@ -182,6 +197,7 @@ document.addEventListener('pointerup',ev=>{
 function alertLine(t){const h=$('#app h1');h.insertAdjacentHTML('afterend',`<p class="del" role="alert">${t}</p>`)}
 document.addEventListener('input',ev=>{
  const t=ev.target,{i,j,k}=t.dataset;
+ if(t.dataset.note){S.draft.ex[t.dataset.note].note=t.value;local()}
  if(k){S.draft.ex[i].sets[j][k]=t.value;local()}
  if(t.id==='rname'){S.edit.name=t.value;local()}
  if(t.id==='rfolder'){S.edit.folder=t.value.trim();local()}
